@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>关卡生成器测试</title>
+    <style>
+        body {
+            font-family: 'Consolas', 'Monaco', monospace;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            margin: 20px;
+            line-height: 1.6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #ffd700;
+            text-align: center;
+            border-bottom: 2px solid #ffd700;
+            padding-bottom: 10px;
+        }
+        .controls {
+            background: #2d2d30;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .controls label {
+            display: inline-block;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+        .controls input, .controls button {
+            padding: 8px 12px;
+            margin: 5px;
+            border: 1px solid #3e3e42;
+            background: #1e1e1e;
+            color: #d4d4d4;
+            border-radius: 4px;
+        }
+        .controls button {
+            background: #ffd700;
+            color: #000;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        .controls button:hover {
+            background: #ffb347;
+        }
+        .output {
+            background: #2d2d30;
+            border: 1px solid #3e3e42;
+            border-radius: 8px;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        .json-output {
+            white-space: pre-wrap;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            background: #1e1e1e;
+            padding: 15px;
+            border-radius: 4px;
+            border: 1px solid #3e3e42;
+            overflow-x: auto;
+        }
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .stat-card {
+            background: #2d2d30;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #3e3e42;
+            flex: 1;
+            text-align: center;
+        }
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ffd700;
+        }
+        .mineral-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .mineral-item {
+            background: #1e1e1e;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #3e3e42;
+        }
+        .mineral-gold { border-left: 4px solid #ffd700; }
+        .mineral-diamond { border-left: 4px solid #87ceeb; }
+        .mineral-stone { border-left: 4px solid #808080; }
+        .mineral-bomb { border-left: 4px solid #ff0000; }
+        .mineral-mystery { border-left: 4px solid #9370db; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏆 黄金挖矿关卡生成器测试</h1>
+
+        <div class="controls">
+            <div>
+                <label for="difficulty">难度等级:</label>
+                <input type="number" id="difficulty" min="1" max="10" value="1">
+
+                <label for="avgClear">平均通关时间:</label>
+                <input type="number" id="avgClear" min="20" max="120" value="45">
+
+                <label for="currentLevel">当前关卡:</label>
+                <input type="number" id="currentLevel" min="1" max="100" value="1">
+            </div>
+            <div style="margin-top: 10px;">
+                <button onclick="generateAndDisplay()">生成关卡</button>
+                <button onclick="generateMultiple()">生成多个关卡</button>
+                <button onclick="validateCurrentLevel()">验证关卡</button>
+                <button onclick="exportLevel()">导出JSON</button>
+            </div>
+        </div>
+
+        <div class="stats" id="stats" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-value" id="goalValue">$0</div>
+                <div>目标金额</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="timeValue">0s</div>
+                <div>时间限制</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="mineralCount">0</div>
+                <div>矿物数量</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="eventCount">0</div>
+                <div>事件数量</div>
+            </div>
+        </div>
+
+        <div id="mineralStats" style="display: none;">
+            <h3>矿物分布</h3>
+            <div class="mineral-list" id="mineralList"></div>
+        </div>
+
+        <div class="output">
+            <h3>生成的关卡数据 (JSON5格式)</h3>
+            <div class="json-output" id="jsonOutput">点击"生成关卡"按钮开始...</div>
+        </div>
+    </div>
+
+    <script src="levelGenerator.js"></script>
+    <script>
+        let currentLevel = null;
+
+        function generateAndDisplay() {
+            const difficulty = parseInt(document.getElementById('difficulty').value);
+            const avgClear = parseInt(document.getElementById('avgClear').value);
+            const currentLevelNum = parseInt(document.getElementById('currentLevel').value);
+
+            const playerData = {
+                avg_clear: avgClear,
+                current_level: currentLevelNum,
+                difficulty: difficulty
+            };
+
+            try {
+                currentLevel = levelGenerator.generateNextStage(playerData);
+                displayLevel(currentLevel);
+                updateStats(currentLevel);
+                updateMineralStats(currentLevel);
+
+                console.log('生成的关卡数据:', currentLevel);
+            } catch (error) {
+                document.getElementById('jsonOutput').textContent = '生成失败: ' + error.message;
+                console.error('关卡生成错误:', error);
+            }
+        }
+
+        function displayLevel(level) {
+            const jsonOutput = document.getElementById('jsonOutput');
+            jsonOutput.textContent = JSON.stringify(level, null, 2);
+            document.getElementById('stats').style.display = 'flex';
+            document.getElementById('mineralStats').style.display = 'block';
+        }
+
+        function updateStats(level) {
+            document.getElementById('goalValue').textContent = '$' + level.goal_usd;
+            document.getElementById('timeValue').textContent = level.max_time + 's';
+            document.getElementById('mineralCount').textContent = level.minerals.length;
+            document.getElementById('eventCount').textContent = level.events ? level.events.length : 0;
+        }
+
+        function updateMineralStats(level) {
+            const mineralList = document.getElementById('mineralList');
+            mineralList.innerHTML = '';
+
+            const typeCount = {};
+            const typeValue = {};
+
+            level.minerals.forEach(mineral => {
+                typeCount[mineral.type] = (typeCount[mineral.type] || 0) + 1;
+                typeValue[mineral.type] = (typeValue[mineral.type] || 0) + mineral.value;
+            });
+
+            for (const [type, count] of Object.entries(typeCount)) {
+                const item = document.createElement('div');
+                item.className = `mineral-item mineral-${type}`;
+                item.innerHTML = `
+                    <strong>${getTypeName(type)}</strong><br>
+                    数量: ${count}<br>
+                    总价值: $${typeValue[type]}<br>
+                    平均价值: $${Math.round(typeValue[type] / count)}
+                `;
+                mineralList.appendChild(item);
+            }
+        }
+
+        function getTypeName(type) {
+            const names = {
+                gold: '黄金',
+                diamond: '钻石',
+                stone: '石头',
+                bomb: '炸弹',
+                mystery: '神秘物品'
+            };
+            return names[type] || type;
+        }
+
+        function generateMultiple() {
+            const difficulty = parseInt(document.getElementById('difficulty').value);
+            let output = '生成多个关卡的统计信息:\n\n';
+
+            for (let i = 1; i <= 5; i++) {
+                const playerData = {
+                    avg_clear: 45,
+                    current_level: i,
+                    difficulty: Math.min(10, Math.floor(i / 2) + 1)
+                };
+
+                const level = levelGenerator.generateNextStage(playerData);
+                output += `关卡 ${i} (难度 ${playerData.difficulty}):\n`;
+                output += `  目标: $${level.goal_usd}, 时间: ${level.max_time}s, 矿物: ${level.minerals.length}个\n`;
+                output += `  事件: ${level.events ? level.events.length : 0}个\n\n`;
+            }
+
+            document.getElementById('jsonOutput').textContent = output;
+        }
+
+        function validateCurrentLevel() {
+            if (!currentLevel) {
+                alert('请先生成一个关卡');
+                return;
+            }
+
+            try {
+                const isValid = levelGenerator.validateLevel(currentLevel);
+                if (isValid) {
+                    alert('关卡验证通过！');
+                    console.log('关卡验证成功');
+                }
+            } catch (error) {
+                alert('关卡验证失败: ' + error.message);
+                console.error('关卡验证错误:', error);
+            }
+        }
+
+        function exportLevel() {
+            if (!currentLevel) {
+                alert('请先生成一个关卡');
+                return;
+            }
+
+            const jsonString = levelGenerator.exportLevel(currentLevel);
+            if (jsonString) {
+                // 创建下载链接
+                const blob = new Blob([jsonString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `level_${Date.now()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                alert('关卡数据已导出为JSON文件');
+            } else {
+                alert('导出失败');
+            }
+        }
+
+        // 页面加载完成后自动生成一个示例关卡
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(generateAndDisplay, 500);
+        });
+    </script>
+</body>
+</html>
